@@ -1,9 +1,9 @@
 """Inscription publique et renvoi du mail de vérification (fonctionnalité "register")."""
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from sqlalchemy.orm import Session
 
 from auth_kit.context import KitContext
-from auth_kit.http.deps import AuthDependencies
+from auth_kit.http.deps import AuthDependencies, client_info
 from auth_kit.http.schemas import EmailRequest, MessageOut, UserCreate
 from auth_kit.services import accounts as service
 
@@ -20,7 +20,7 @@ def build_register_router(ctx: KitContext, deps: AuthDependencies) -> APIRouter:
         status_code=201,
         dependencies=[Depends(deps.rate_limit("register"))],
     )
-    def register(user_in: UserCreate, background: BackgroundTasks, db: Session = Depends(deps.get_db)):
+    def register(request: Request, user_in: UserCreate, background: BackgroundTasks, db: Session = Depends(deps.get_db)):
         """Même réponse que l'email soit libre ou déjà inscrit : l'inscription ne révèle pas les comptes."""
         outcome = service.register(
             db, ctx,
@@ -28,6 +28,7 @@ def build_register_router(ctx: KitContext, deps: AuthDependencies) -> APIRouter:
             email=user_in.email,
             password=user_in.password,
             full_name=user_in.full_name,
+            client=client_info(request),
         )
         for message in outcome.emails:
             background.add_task(ctx.email.send, message)

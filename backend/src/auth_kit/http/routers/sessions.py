@@ -35,7 +35,7 @@ def build_session_router(ctx: KitContext, deps: AuthDependencies) -> APIRouter:
         """Ferme la session de cet appareil. Par le cookie : marche aussi quand l'access token a expiré."""
         raw = read_refresh_cookie(settings, request)
         if raw:
-            service.logout(db, raw)
+            service.logout(db, ctx, raw, client_info(request))
         clear_refresh_cookie(settings, response)
         return MessageOut(message="Déconnexion réussie.")
 
@@ -55,25 +55,27 @@ def build_devices_router(ctx: KitContext, deps: AuthDependencies) -> APIRouter:
 
     @router.delete("/sessions/{session_id}", response_model=RevokeOut)
     def revoke_one(
+        request: Request,
         session_id: str,
         payload: dict = Depends(deps.token_payload),
         user: User = Depends(deps.current_active_user),
         db: Session = Depends(deps.get_db),
     ):
         """Déconnecte un appareil. Pour l'appareil courant, préférer /logout (efface le cookie)."""
-        session = service.revoke_user_session(db, user, session_id)
+        session = service.revoke_user_session(db, ctx, user, session_id, client_info(request))
         if session is None:
             raise ApiError("session_not_found")
         return RevokeOut(message="Appareil déconnecté.", current=session.id == payload["sid"])
 
     @router.delete("/sessions", response_model=RevokeOthersOut)
     def revoke_others(
+        request: Request,
         payload: dict = Depends(deps.token_payload),
         user: User = Depends(deps.current_active_user),
         db: Session = Depends(deps.get_db),
     ):
         """Déconnecte tous les autres appareils ; la session courante reste ouverte."""
-        count = service.revoke_other_sessions(db, user, payload["sid"])
+        count = service.revoke_other_sessions(db, ctx, user, payload["sid"], client_info(request))
         return RevokeOthersOut(message="Les autres appareils ont été déconnectés.", count=count)
 
     return router

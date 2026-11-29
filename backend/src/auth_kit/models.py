@@ -12,7 +12,7 @@ et un seul autogenerate Alembic :
 Ou garder sa propre base et référencer l'utilisateur par colonne : ForeignKey(User.id).
 """
 from sqlalchemy import (
-    Boolean, CheckConstraint, Column, ForeignKey, Integer, String, func,
+    JSON, Boolean, CheckConstraint, Column, ForeignKey, Integer, String, func,
 )
 from sqlalchemy.orm import DeclarativeBase, relationship
 
@@ -135,3 +135,29 @@ class UserSession(Base):
     revoked_at = Column(UTCDateTime(), nullable=True)
 
     user = relationship("User", back_populates="sessions")
+
+
+class SecurityEvent(Base):
+    """Journal de sécurité : connexions, refus, mots de passe, sessions, administration.
+
+    Voir docs/Sprint9-Journal-de-securite.md. Jamais d'email, de mot de passe ni de token dans details.
+    """
+    __tablename__ = "security_events"
+    __table_args__ = (
+        CheckConstraint("level IN ('info', 'warning', 'critical')", name="ck_security_events_level"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    created_at = Column(UTCDateTime(), nullable=False, server_default=func.now(), index=True)
+    event = Column(String(64), nullable=False, index=True)
+    level = Column(String(16), nullable=False, default="info", server_default="info")
+    # Compte concerné ; NULL si inconnu (identifiant inexistant) ou supprimé depuis
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    # Auteur de l'action quand ce n'est pas le compte lui-même (administrateur)
+    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    ip = Column(String(64), nullable=True)
+    user_agent = Column(String(255), nullable=True)
+    details = Column(JSON, nullable=True)
+
+    user = relationship("User", foreign_keys=[user_id], lazy="joined")
+    actor = relationship("User", foreign_keys=[actor_id], lazy="joined")

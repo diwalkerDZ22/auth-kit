@@ -1,7 +1,7 @@
 """Ligne de commande `auth-kit`.
 
     auth-kit seed-roles                       # rôles par défaut du kit (user, admin)
-    auth-kit cleanup [--days 7]               # liens et sessions périmés (à planifier)
+    auth-kit cleanup [--days 7] [--audit-days 90]   # liens, sessions et journal périmés (à planifier)
     auth-kit test-email moi@exemple.fr [--purpose login] [--backend console|resend]
     auth-kit migrations-path                  # dossier à ajouter à version_locations
 
@@ -52,14 +52,16 @@ def _seed_roles(args) -> int:
 
 
 def _cleanup(args) -> int:
+    from auth_kit.services import audit
     from auth_kit.services.maintenance import cleanup
 
     db = _session(args.database_url)
     try:
         links, sessions = cleanup(db, args.days)
+        events = audit.cleanup(db, args.audit_days)
     finally:
         db.close()
-    print(f"{links} lien(s) email et {sessions} session(s) supprimés.")
+    print(f"{links} lien(s) email, {sessions} session(s) et {events} événement(s) du journal supprimés.")
     return 0
 
 
@@ -103,6 +105,9 @@ def main(argv: list[str] | None = None) -> int:
 
     cleanup_cmd = commands.add_parser("cleanup", help="supprime les liens et sessions périmés")
     cleanup_cmd.add_argument("--days", type=int, default=7, help="jours d'historique conservés (défaut : 7)")
+    cleanup_cmd.add_argument(
+        "--audit-days", type=int, default=90, help="jours conservés dans le journal de sécurité (défaut : 90)",
+    )
     cleanup_cmd.set_defaults(run=_cleanup)
 
     email_cmd = commands.add_parser("test-email", help="envoie un mail de test")

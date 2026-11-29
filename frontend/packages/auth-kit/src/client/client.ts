@@ -14,6 +14,8 @@ import type {
   AdminUser,
   AdminUserList,
   AdminUserUpdate,
+  SecurityEventList,
+  SecurityEventQuery,
   AuthConfig,
   ClaimResult,
   LoginEmailSent,
@@ -299,6 +301,10 @@ export function createAuthClient(options: AuthClientOptions = {}) {
         request<AdminUser>(admin(`/users/${id}`), { method: 'PATCH', json: changes }),
 
       listRoles: () => request<Role[]>(admin('/roles')),
+
+      /** Journal de sécurité (permission security:read), du plus récent au plus ancien. */
+      listSecurityEvents: (params: SecurityEventQuery) =>
+        request<SecurityEventList>(admin('/security-events'), { query: { ...params } }),
     },
 
     /** Ferme le canal entre onglets et le minuteur (tests, démontage). */

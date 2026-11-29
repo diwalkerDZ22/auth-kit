@@ -47,7 +47,8 @@ def build_account_router(ctx: KitContext, deps: AuthDependencies) -> APIRouter:
         db: Session = Depends(deps.get_db),
     ):
         # Coupe toutes les sessions (autres appareils compris), puis en rouvre une pour cet appareil
-        change_password(db, ctx, user, payload.current_password, payload.new_password)
-        return session_response(ctx.settings, response, open_session(db, ctx, user, client_info(request)))
+        client = client_info(request)
+        change_password(db, ctx, user, payload.current_password, payload.new_password, client)
+        return session_response(ctx.settings, response, open_session(db, ctx, user, client))
 
     return router

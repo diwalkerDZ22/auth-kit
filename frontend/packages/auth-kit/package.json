@@ -1,6 +1,6 @@
 {
   "name": "@auth-kit/react",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Client, hooks React et pages prêtes à l'emploi pour le backend auth-kit.",
   "type": "module",
   "sideEffects": [

@@ -1,6 +1,6 @@
 """Schémas des requêtes et réponses HTTP (source du contrat OpenAPI, dont les types du frontend sont générés)."""
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, EmailStr, StringConstraints, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
@@ -167,7 +167,7 @@ class PasswordRules(BaseModel):
 
 class AuthConfigOut(BaseModel):
     """Ce que le frontend doit savoir pour s'adapter, sans recopier les règles du backend."""
-    features: list[Literal["register", "password_reset", "devices", "admin"]]
+    features: list[Literal["register", "password_reset", "devices", "admin", "audit"]]
     login_email_required: bool
     access_token_expire_seconds: int
     login_link_expire_seconds: int
@@ -209,6 +209,43 @@ class AdminUserList(BaseModel):
 class AdminUserUpdate(BaseModel):
     role: str | None = None
     disabled: bool | None = None
+
+
+class SecurityEventOut(BaseModel):
+    id: int
+    created_at: datetime
+    event: str
+    level: Literal["info", "warning", "critical"]
+    user_id: int | None = None
+    username: str | None = None
+    actor_id: int | None = None
+    actor_username: str | None = None
+    ip: str | None = None
+    user_agent: str | None = None
+    details: dict[str, Any] = {}
+
+    @classmethod
+    def from_event(cls, e) -> "SecurityEventOut":
+        return cls(
+            id=e.id,
+            created_at=e.created_at,
+            event=e.event,
+            level=e.level,
+            user_id=e.user_id,
+            username=e.user.username if e.user is not None else None,
+            actor_id=e.actor_id,
+            actor_username=e.actor.username if e.actor is not None else None,
+            ip=e.ip,
+            user_agent=e.user_agent,
+            details=e.details or {},
+        )
+
+
+class SecurityEventList(BaseModel):
+    items: list[SecurityEventOut]
+    total: int
+    limit: int
+    offset: int
 
 
 class RoleOut(BaseModel):

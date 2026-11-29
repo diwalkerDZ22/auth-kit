@@ -14,7 +14,12 @@ from auth_kit.context import KitContext
 from auth_kit.errors import ApiError
 from auth_kit.models import User, UserSession
 from auth_kit.security import decode_access_token
+from auth_kit.services import audit
 from auth_kit.services.sessions import ClientInfo, is_active
+
+# Un refus de rate-limit est journalisé au plus une fois par minute, par IP et par route :
+# une attaque ne doit pas remplir le journal.
+_RATE_LIMITED_AUDIT = "1/minute"
 
 _BEARER = {"WWW-Authenticate": "Bearer"}
 
@@ -72,8 +77,16 @@ def make_dependencies(ctx: KitContext, get_db: Callable) -> AuthDependencies:
         return user
 
     def require_permission(permission: str) -> Callable:
-        def dependency(user: User = Depends(current_active_user)) -> User:
+        def dependency(
+            request: Request,
+            user: User = Depends(current_active_user),
+            db: Session = Depends(get_db),
+        ) -> User:
             if permission not in {p.code for p in user.role.permissions}:
+                audit.record(
+                    db, ctx, "permission_denied", user=user, client=client_info(request),
+                    details={"permission": permission, "path": request.url.path},
+                )
                 raise ApiError("permission_denied")
             return user
         return dependency
@@ -82,9 +95,14 @@ def make_dependencies(ctx: KitContext, get_db: Callable) -> AuthDependencies:
         """Limite par IP : à mettre dans dependencies=[...]. Sans limit : ctx.settings.rate_limit(name)."""
         limit = limit or ctx.settings.rate_limit(name)
 
-        def dependency(request: Request) -> None:
+        def dependency(request: Request, db: Session = Depends(get_db)) -> None:
             ip = request.client.host if request.client else "inconnue"
             if not ctx.limiter.hit(limit, "ip", name, ip):
+                if ctx.audit and ctx.limiter.hit(_RATE_LIMITED_AUDIT, "audit-rate-limited", name, ip):
+                    audit.record(
+                        db, ctx, "rate_limited", client=client_info(request),
+                        details={"limit": name, "path": request.url.path},
+                    )
                 raise ApiError("rate_limited")
         return dependency
 

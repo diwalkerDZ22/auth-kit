@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet } from 'react-router'
 
-import { ADMIN_PERMISSION, useAuth } from '@auth-kit/react/react'
+import { ADMIN_PERMISSION, AUDIT_PERMISSION, useAuth } from '@auth-kit/react/react'
 import { Avatar, Icon, ThemeToggle } from '@auth-kit/react/ui'
 
 function navClass({ isActive }: { isActive: boolean }) {
@@ -30,6 +30,11 @@ export function Layout() {
             {status === 'authenticated' && hasPermission(ADMIN_PERMISSION) && (
               <NavLink to={paths.adminUsers} className={navClass}>
                 Administration
+              </NavLink>
+            )}
+            {status === 'authenticated' && hasPermission(AUDIT_PERMISSION) && hasFeature('audit') && (
+              <NavLink to={paths.adminSecurity} className={navClass}>
+                Journal
               </NavLink>
             )}
           </div>

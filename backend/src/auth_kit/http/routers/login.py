@@ -11,7 +11,7 @@ from auth_kit.http.responses import session_response
 from auth_kit.http.schemas import (
     AccessToken, ClaimRequest, LoginEmailSent, LoginPending, MessageOut, TokenRequest, VerifyOut,
 )
-from auth_kit.services import login as service
+from auth_kit.services import audit, login as service
 from auth_kit.services.sessions import open_session
 
 _VERIFY_MESSAGES = {
@@ -57,10 +57,12 @@ def build_login_router(ctx: KitContext, deps: AuthDependencies) -> APIRouter:
         form_data: OAuth2PasswordRequestForm = Depends(),
         db: Session = Depends(deps.get_db),
     ):
-        user = service.check_password(db, ctx, form_data.username, form_data.password)
         client = client_info(request)
+        user = service.check_password(db, ctx, form_data.username, form_data.password, client)
         if not settings.login_email_required:   # mode dev : pas d'étape email (Swagger)
-            return session_response(settings, response, open_session(db, ctx, user, client))
+            issued = open_session(db, ctx, user, client)
+            audit.record(db, ctx, "login_success", user=user, client=client, details={"method": "password"})
+            return session_response(settings, response, issued)
 
         started = service.start_email_login(db, ctx, user, client)
         body = LoginEmailSent(
@@ -77,16 +79,16 @@ def build_login_router(ctx: KitContext, deps: AuthDependencies) -> APIRouter:
         dependencies=[Depends(deps.rate_limit("claim"))],
     )
     def claim_login(request: Request, response: Response, payload: ClaimRequest, db: Session = Depends(deps.get_db)):
-        user = service.claim(db, ctx, payload.attempt_id)
+        user = service.claim(db, ctx, payload.attempt_id, client_info(request))
         if user is None:
             body = LoginPending(code="login_pending", message="En attente de la confirmation par email.")
             return JSONResponse(status_code=202, content=body.model_dump())
         return session_response(settings, response, open_session(db, ctx, user, client_info(request)))
 
     @router.post("/verify", response_model=VerifyOut, dependencies=[Depends(deps.rate_limit("verify"))])
-    def verify(payload: TokenRequest, db: Session = Depends(deps.get_db)):
+    def verify(request: Request, payload: TokenRequest, db: Session = Depends(deps.get_db)):
         """Clic sur un lien signup (active le compte) ou login (approuve la connexion)."""
-        purpose = service.confirm_link(db, payload.token)
+        purpose = service.confirm_link(db, ctx, payload.token, client_info(request))
         return VerifyOut(purpose=purpose, message=_VERIFY_MESSAGES[purpose])
 
     @router.get("/verify", include_in_schema=False, response_class=HTMLResponse)
@@ -97,9 +99,9 @@ def build_login_router(ctx: KitContext, deps: AuthDependencies) -> APIRouter:
         return _VERIFY_TEST_PAGE
 
     @router.post("/login/deny", response_model=MessageOut, dependencies=[Depends(deps.rate_limit("deny"))])
-    def deny_login(payload: TokenRequest, db: Session = Depends(deps.get_db)):
+    def deny_login(request: Request, payload: TokenRequest, db: Session = Depends(deps.get_db)):
         """« Ce n'est pas moi » : annule la demande de connexion du lien."""
-        service.deny(db, payload.token)
+        service.deny(db, ctx, payload.token, client_info(request))
         return MessageOut(message=(
             "Connexion refusée. Quelqu'un connaît votre mot de passe : changez-le dès maintenant "
             "(« Mot de passe oublié » sur la page de connexion)."

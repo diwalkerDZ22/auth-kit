@@ -21,6 +21,19 @@ export type AdminUser = Schemas['AdminUserOut']
 export type AdminUserList = Schemas['AdminUserList']
 export type AdminUserUpdate = Schemas['AdminUserUpdate']
 export type Role = Schemas['RoleOut']
+export type SecurityEvent = Schemas['SecurityEventOut']
+export type SecurityEventList = Schemas['SecurityEventList']
+export type SecurityLevel = SecurityEvent['level']
+
+/** Filtres de GET /admin/security-events. */
+export interface SecurityEventQuery {
+  event?: string
+  level?: SecurityLevel
+  user_id?: number
+  since?: string
+  limit: number
+  offset: number
+}
 
 /** Résultat de POST /auth/token : lien envoyé par email, ou session ouverte (mode dev). */
 export type LoginResult =

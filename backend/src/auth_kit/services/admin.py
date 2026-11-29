@@ -4,10 +4,12 @@ import logging
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from auth_kit.context import ADMIN_PERMISSION
+from auth_kit.context import ADMIN_PERMISSION, KitContext
 from auth_kit.errors import ApiError
 from auth_kit.models import Permission, Role, RolePermission, User
+from auth_kit.services import audit
 from auth_kit.services.accounts import revoke_all_sessions
+from auth_kit.services.sessions import ClientInfo
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +62,15 @@ def count_active_admins(db: Session, exclude_user_id: int | None = None, lock: b
     return len(ids)
 
 
-def update_user(db: Session, admin: User, user_id: int, role: str | None, disabled: bool | None) -> User:
+def update_user(
+    db: Session,
+    ctx: KitContext,
+    admin: User,
+    user_id: int,
+    role: str | None,
+    disabled: bool | None,
+    client: ClientInfo | None = None,
+) -> User:
     if user_id == admin.id:
         # Évite de se retirer ses propres droits ou de se bloquer par erreur
         raise ApiError("cannot_modify_self")
@@ -81,12 +91,18 @@ def update_user(db: Session, admin: User, user_id: int, role: str | None, disabl
     if loses_admin and count_active_admins(db, exclude_user_id=user.id, lock=True) == 0:
         raise ApiError("last_admin")
 
+    changes = {}
+    if new_role.id != user.role_id:
+        changes["role"] = {"from": user.role.name, "to": new_role.name}
+    if new_disabled != bool(user.disabled):
+        changes["disabled"] = {"from": bool(user.disabled), "to": new_disabled}
     user.role_id = new_role.id
     user.disabled = new_disabled
     revoke_all_sessions(user)   # les nouveaux droits s'appliquent immédiatement
     db.commit()
     db.refresh(user)
     logger.info("Admin %s a modifié %s (rôle=%s, désactivé=%s)", admin.username, user.username, user.role.name, user.disabled)
+    audit.record(db, ctx, "user_updated", user=user, actor=admin, client=client, details=changes)
     return user
 
 

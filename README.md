@@ -15,6 +15,7 @@ Né dans le projet FakeJobApplicationRecognition, puis extrait pour servir de ba
 - Sessions par appareil : refresh token opaque en cookie httpOnly, stocké hashé, tournant, détection de réutilisation ; liste et déconnexion des appareils
 - Mot de passe oublié, changement de mot de passe, mots de passe fuités refusés (Have I Been Pwned, optionnel)
 - Rôles et permissions, administration des comptes
+- Journal de sécurité en base (connexions, refus, mots de passe, sessions, actions des admins), consultable par l'admin, extensible par le projet
 - Rate-limit par IP et par compte (mémoire ou Redis), temps de réponse constant au login
 - Fonctionnalités optionnelles, textes, mails, codes d'erreur et rôles personnalisables par le projet
 - Format d'erreur unique `{"code", "message"}`, types frontend générés depuis l'OpenAPI
@@ -56,6 +57,7 @@ cd frontend && npm test && npm run lint && npm run build
 Documents de conception (en français) dans `docs/` :
 
 - `Bibliotheque.md` : le kit en bibliothèque (Sprint 8), guide d'intégration
+- `Sprint9-Journal-de-securite.md` : journal de sécurité (table, événements, route, page admin)
 - `Sprint7-Sessions-et-durcissement.md` : sessions par appareil, refus de connexion, rate-limit par compte, déploiement
 - `Sprint6-Frontend.md` : frontend React, cookie httpOnly, CSRF
 - `Sprint5-Auth-complete.md` : mot de passe oublié, profil, administration, révocation

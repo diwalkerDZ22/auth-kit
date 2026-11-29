@@ -13,6 +13,8 @@ from auth_kit.models import Role, User
 from auth_kit.passwords import new_password_error
 from auth_kit.ports import EmailMessage
 from auth_kit.security import burn_password_check, get_password_hash, verify_password
+from auth_kit.services import audit
+from auth_kit.services.sessions import ClientInfo
 from auth_kit.services.verification import create_link, sent_recently
 from auth_kit.templates import render_account_exists_email, render_link_email
 
@@ -107,6 +109,7 @@ def register(
     email: str,
     password: str,
     full_name: str | None = None,
+    client: ClientInfo | None = None,
 ) -> RegisterOutcome:
     """Inscription publique. Même résultat visible que l'email soit libre ou déjà inscrit.
 
@@ -128,6 +131,7 @@ def register(
         if ctx.limiter.hit(s.account_exists_mail_limit, "account-exists-mail", existing.email):
             outcome.emails.append(render_account_exists_email(ctx.templates, s.app_name, existing.email))
         logger.info("Inscription avec l'email du compte existant %s : avis envoyé", existing.username)
+        audit.record(db, ctx, "register_existing_email", user=existing, client=client)
         return outcome
 
     try:
@@ -138,6 +142,7 @@ def register(
 
     link = create_link(db, ctx, user, "signup")
     logger.info("Inscription de %s (id=%s), email de vérification programmé", user.username, user.id)
+    audit.record(db, ctx, "register", user=user, client=client)
     return RegisterOutcome([render_link_email(ctx.templates, s.app_name, user.email, link, "signup")])
 
 

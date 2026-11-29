@@ -52,7 +52,7 @@ def test_fonctionnalite_inconnue_refusee():
 
 def test_config_publique(client):
     config = client.get("/auth/config").json()
-    assert config["features"] == ["admin", "devices", "password_reset", "register"]
+    assert config["features"] == ["admin", "audit", "devices", "password_reset", "register"]
     assert config["password"] == {"min_length": 8, "max_bytes": 72, "breach_check": False}
     assert config["username_pattern"].startswith("^")
 

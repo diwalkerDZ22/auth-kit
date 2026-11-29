@@ -32,9 +32,17 @@ function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-export function fakeBackend({ user = null, config = CONFIG }: { user?: User | null; config?: AuthConfig } = {}) {
+export function fakeBackend({
+  user = null,
+  config = CONFIG,
+  responses = {},
+}: { user?: User | null; config?: AuthConfig; responses?: Record<string, unknown> } = {}) {
   return async (input: RequestInfo | URL) => {
     const url = String(input)
+    const path = url.split('?')[0]
+    for (const [route, body] of Object.entries(responses)) {
+      if (path.endsWith(route)) return json(200, body)
+    }
     if (url.endsWith('/auth/config')) return json(200, config)
     if (url.endsWith('/auth/refresh')) {
       return user
@@ -52,6 +60,7 @@ export function renderApp({
   user = null,
   config = CONFIG,
   paths,
+  responses,
   wrap = (node) => node,
 }: {
   routes: RouteObject[]
@@ -59,9 +68,11 @@ export function renderApp({
   user?: User | null
   config?: AuthConfig
   paths?: Partial<AuthPaths>
+  /** Réponses 200 supplémentaires du faux backend, par fin de chemin ('/admin/security-events'). */
+  responses?: Record<string, unknown>
   wrap?: (node: ReactNode) => ReactNode
 }) {
-  const client = createAuthClient({ fetch: fakeBackend({ user, config }) as typeof fetch, channelName: null })
+  const client = createAuthClient({ fetch: fakeBackend({ user, config, responses }) as typeof fetch, channelName: null })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(routes, { initialEntries: [initialPath] })
   const ui = (

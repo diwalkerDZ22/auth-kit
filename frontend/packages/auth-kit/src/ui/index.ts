@@ -12,6 +12,7 @@ export { FR, mergeMessages } from './messages'
 export type { Messages, MessagesOverride } from './messages'
 export { AccessDenied } from './pages/AccessDenied'
 export { AdminUsersPage } from './pages/AdminUsersPage'
+export { SecurityLogPage } from './pages/SecurityLogPage'
 export { ForgotPasswordPage, ResendVerificationPage } from './pages/EmailRequestPages'
 export {
   LazyAdminUsersPage, LazyForgotPasswordPage, LazyLoginPage, LazyProfilePage, LazyRegisterPage,

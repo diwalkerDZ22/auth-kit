@@ -72,5 +72,8 @@ class AuthSettings(BaseSettings):
     cookie_secure: bool = True          # false seulement en dev HTTP
     cookie_samesite: Literal["strict", "lax", "none"] = "strict"   # "none" exige cookie_secure=true
 
+    # Journal de sécurité : durée de conservation (auth-kit cleanup)
+    audit_retention_days: int = 90
+
     def rate_limit(self, name: str) -> str:
         return {**DEFAULT_RATE_LIMITS, **self.rate_limits}[name]

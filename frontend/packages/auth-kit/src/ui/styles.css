@@ -599,6 +599,7 @@
 
 .ak-grow { flex: 1; min-width: 0; }
 .ak-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ak-nowrap { white-space: nowrap; }
 
 .ak-list { margin: 0; padding: 0; list-style: none; }
 .ak-list-item {

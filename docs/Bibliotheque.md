@@ -94,6 +94,7 @@ AuthKit(..., features={"password_reset", "devices"})   # pas d'inscription publi
 | `password_reset` | `/password/forgot`, `/password/reset` |
 | `devices` | `/sessions` (GET, DELETE), `/sessions/{id}` (DELETE) |
 | `admin` | `/admin/users`, `/admin/users/{id}`, `/admin/roles` |
+| `audit` | `/admin/security-events` (journal de sécurité, permission `security:read`) ; sans `audit`, rien n'est enregistré |
 
 `GET /auth/config` publie les fonctionnalités actives et les règles de mot de passe : le frontend s'y adapte (liens masqués, règles des formulaires).
 
@@ -121,6 +122,7 @@ kit = AuthKit(
 
 - `raise ApiError("job_not_found")` dans les routes du projet : même format `{code, message}` que le kit.
 - `Depends(kit.rate_limit("20/minute"))` : limite par IP pour une route du projet.
+- `kit.record_event(db, "job_classified", user=user, request=request, details={...})` : événement du projet dans le journal de sécurité (voir `Sprint9-Journal-de-securite.md`).
 - Limites des routes du kit : `AUTH_RATE_LIMITS='{"login": "20/15minutes"}'`.
 - Préfixes : `kit.install(app, auth_prefix="/api/compte", admin_prefix="/api/gestion")`.
 
@@ -162,7 +164,7 @@ Les migrations du kit forment la branche Alembic `auth_kit` (mêmes identifiants
 
 ```bash
 auth-kit seed-roles                 # rôles par défaut (rôles du projet : kit.seed_roles(db))
-auth-kit cleanup --days 7           # liens et sessions périmés : à planifier
+auth-kit cleanup --days 7 --audit-days 90   # liens, sessions et journal périmés : à planifier
 auth-kit test-email moi@exemple.fr --purpose login --backend console
 auth-kit migrations-path
 ```

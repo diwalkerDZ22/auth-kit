@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/security-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Security Events
+         * @description Journal de sécurité, du plus récent au plus ancien.
+         */
+        get: operations["list_security_events_admin_security_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users": {
         parameters: {
             query?: never;
@@ -407,7 +427,7 @@ export interface components {
             /** Access Token Expire Seconds */
             access_token_expire_seconds: number;
             /** Features */
-            features: ("register" | "password_reset" | "devices" | "admin")[];
+            features: ("register" | "password_reset" | "devices" | "admin" | "audit")[];
             /** Login Email Required */
             login_email_required: boolean;
             /** Login Link Expire Seconds */
@@ -531,6 +551,53 @@ export interface components {
             /** Permissions */
             permissions: string[];
         };
+        /** SecurityEventList */
+        SecurityEventList: {
+            /** Items */
+            items: components["schemas"]["SecurityEventOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** SecurityEventOut */
+        SecurityEventOut: {
+            /** Actor Id */
+            actor_id?: number | null;
+            /** Actor Username */
+            actor_username?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Details
+             * @default {}
+             */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Event */
+            event: string;
+            /** Id */
+            id: number;
+            /** Ip */
+            ip?: string | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "info" | "warning" | "critical";
+            /** User Agent */
+            user_agent?: string | null;
+            /** User Id */
+            user_id?: number | null;
+            /** Username */
+            username?: string | null;
+        };
         /**
          * SessionOut
          * @description Un appareil connecté (GET /auth/sessions).
@@ -647,6 +714,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleOut"][];
+                };
+            };
+        };
+    };
+    list_security_events_admin_security_events_get: {
+        parameters: {
+            query?: {
+                event?: string | null;
+                level?: ("info" | "warning" | "critical") | null;
+                user_id?: number | null;
+                since?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityEventList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

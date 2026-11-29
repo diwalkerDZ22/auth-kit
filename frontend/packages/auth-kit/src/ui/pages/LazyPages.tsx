@@ -32,3 +32,6 @@ export const LazyResetPasswordPage = withSuspense(
 export const LazyVerifyEmailPage = withSuspense(lazy(() => import('./VerifyEmailPage').then((m) => ({ default: m.VerifyEmailPage }))))
 export const LazyProfilePage = withSuspense(lazy(() => import('./ProfilePage').then((m) => ({ default: m.ProfilePage }))))
 export const LazyAdminUsersPage = withSuspense(lazy(() => import('./AdminUsersPage').then((m) => ({ default: m.AdminUsersPage }))))
+export const LazySecurityLogPage = withSuspense(
+  lazy(() => import('./SecurityLogPage').then((m) => ({ default: m.SecurityLogPage }))),
+)

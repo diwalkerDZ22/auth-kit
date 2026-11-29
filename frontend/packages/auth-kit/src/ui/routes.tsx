@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react'
 import type { RouteObject } from 'react-router'
 
-import { ADMIN_PERMISSION } from '../react/permissions'
+import { ADMIN_PERMISSION, AUDIT_PERMISSION } from '../react/permissions'
 import { GuestOnly, RequireAuth, RequirePermission } from '../react/guards'
 import { resolvePaths } from '../react/paths'
 import type { AuthPaths } from '../react/paths'
@@ -20,6 +20,7 @@ import {
   LazyRegisterPage,
   LazyResendVerificationPage,
   LazyResetPasswordPage,
+  LazySecurityLogPage,
   LazyVerifyEmailPage,
 } from './pages/LazyPages'
 
@@ -42,6 +43,14 @@ export function createAuthRoutes(paths?: Partial<AuthPaths>): RouteObject[] {
       element: (
         <RequirePermission permission={ADMIN_PERMISSION} loading={spinner} fallback={<AccessDenied />}>
           <LazyAdminUsersPage />
+        </RequirePermission>
+      ),
+    },
+    {
+      path: p.adminSecurity,
+      element: (
+        <RequirePermission permission={AUDIT_PERMISSION} loading={spinner} fallback={<AccessDenied />}>
+          <LazySecurityLogPage />
         </RequirePermission>
       ),
     },

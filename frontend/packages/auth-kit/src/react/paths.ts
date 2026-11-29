@@ -11,6 +11,7 @@ export interface AuthPaths {
   resetPassword: string
   profile: string
   adminUsers: string
+  adminSecurity: string
 }
 
 export const DEFAULT_PATHS: AuthPaths = {
@@ -23,6 +24,7 @@ export const DEFAULT_PATHS: AuthPaths = {
   resetPassword: '/reset-password',
   profile: '/profile',
   adminUsers: '/admin/users',
+  adminSecurity: '/admin/security',
 }
 
 export function resolvePaths(paths?: Partial<AuthPaths>): AuthPaths {

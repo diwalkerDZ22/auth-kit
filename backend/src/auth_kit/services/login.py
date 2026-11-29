@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 from auth_kit.context import KitContext
 from auth_kit.errors import ApiError
 from auth_kit.models import EmailVerification, User
-from auth_kit.services.accounts import authenticate
+from auth_kit.services import audit
+from auth_kit.services.accounts import authenticate, get_user_by_username
 from auth_kit.services.sessions import ClientInfo
 from auth_kit.services.verification import (
     create_link, discard_pending_links, find_active_link, hash_token, sent_recently,
@@ -24,7 +25,9 @@ class LoginStarted:
     attempt_id: str   # secret de la page de login, à présenter à claim()
 
 
-def check_password(db: Session, ctx: KitContext, username: str, password: str) -> User:
+def check_password(
+    db: Session, ctx: KitContext, username: str, password: str, client: ClientInfo | None = None,
+) -> User:
     """Étape 1 : identifiants + état du compte. Limite d'échecs par compte, toutes IP confondues."""
     limit = ctx.settings.login_failures_per_account
     account_key = username.lower()
@@ -32,18 +35,29 @@ def check_password(db: Session, ctx: KitContext, username: str, password: str) -
     # même avec le bon mot de passe (sinon ce ne serait pas une limite).
     if not ctx.limiter.test(limit, "login-failures", account_key):
         logger.warning("Connexion bloquée : trop d'échecs pour le username %r", username)
+        target = get_user_by_username(db, username)
+        if target is not None:   # identifiant inexistant : rien à rattacher, pas d'écriture inutile
+            audit.record(db, ctx, "login_blocked", user=target, client=client)
         raise ApiError("rate_limited")
 
     user = authenticate(db, username, password)
     if not user:
         ctx.limiter.hit(limit, "login-failures", account_key)
         logger.info("Échec de connexion pour le username %r", username)
+        # Le username tapé n'est pas stocké (ce peut être un mot de passe saisi au mauvais endroit)
+        target = get_user_by_username(db, username)
+        audit.record(
+            db, ctx, "login_failed", user=target, client=client,
+            details={"reason": "bad_password" if target else "unknown_user"},
+        )
         raise ApiError("invalid_credentials", headers={"WWW-Authenticate": "Bearer"})
     if user.disabled:
         logger.info("Connexion refusée à %s : compte désactivé", user.username)
+        audit.record(db, ctx, "login_refused", user=user, client=client, details={"reason": "disabled"})
         raise ApiError("account_disabled")
     if not user.is_verified:
         logger.info("Connexion refusée à %s : email non vérifié", user.username)
+        audit.record(db, ctx, "login_refused", user=user, client=client, details={"reason": "unverified"})
         raise ApiError("email_not_verified")
     return user
 
@@ -69,10 +83,11 @@ def start_email_login(db: Session, ctx: KitContext, user: User, client: ClientIn
         logger.warning("Email de login non envoyé pour %s", user.username)
         raise ApiError("email_unavailable")
     logger.info("Email de login envoyé pour %s", user.username)
+    audit.record(db, ctx, "login_link_sent", user=user, client=client)
     return LoginStarted(attempt_secret)
 
 
-def claim(db: Session, ctx: KitContext, attempt_id: str) -> User | None:
+def claim(db: Session, ctx: KitContext, attempt_id: str, client: ClientInfo | None = None) -> User | None:
     """Étape 2, interrogée en boucle par la page de login. None : lien pas encore cliqué."""
     now = datetime.now(timezone.utc)
     v = (
@@ -102,10 +117,11 @@ def claim(db: Session, ctx: KitContext, attempt_id: str) -> User | None:
     v.claimed_at = now
     db.commit()
     logger.info("Tokens remis à la page de login de %s", user.username)
+    audit.record(db, ctx, "login_success", user=user, client=client, details={"method": "email_link"})
     return user
 
 
-def confirm_link(db: Session, token: str) -> str:
+def confirm_link(db: Session, ctx: KitContext, token: str, client: ClientInfo | None = None) -> str:
     """Clic sur un lien signup (active le compte) ou login (approuve la connexion). Renvoie le purpose."""
     verification = find_active_link(db, token, ("signup", "login"))   # un lien de reset passe par reset()
     if not verification:
@@ -120,6 +136,7 @@ def confirm_link(db: Session, token: str) -> str:
         user.is_verified = True
         db.commit()
         logger.info("Email vérifié pour %s", user.username)
+        audit.record(db, ctx, "email_verified", user=user, client=client)
         return "signup"
 
     if not user.is_verified or user.disabled:
@@ -131,7 +148,7 @@ def confirm_link(db: Session, token: str) -> str:
     return "login"
 
 
-def deny(db: Session, token: str) -> None:
+def deny(db: Session, ctx: KitContext, token: str, client: ClientInfo | None = None) -> None:
     """« Ce n'est pas moi » : annule la demande. La page d'origine reçoit login_link_expired."""
     verification = find_active_link(db, token, ("login",))
     if not verification:
@@ -139,3 +156,5 @@ def deny(db: Session, token: str) -> None:
     verification.used_at = datetime.now(timezone.utc)
     db.commit()
     logger.warning("Demande de connexion refusée par le titulaire du compte %s", verification.user.username)
+    # IP de celui qui clique « Ce n'est pas moi » ; l'IP de la tentative est dans login_link_sent
+    audit.record(db, ctx, "login_denied", user=verification.user, client=client)

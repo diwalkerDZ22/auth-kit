@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { CONFIG, renderApp } from '../test-utils'
+import { ALICE, CONFIG, renderApp } from '../test-utils'
 import { describeDevice } from './devices'
 import { FR, mergeMessages } from './messages'
 import { AuthUIProvider } from './provider'
@@ -50,6 +50,48 @@ describe('pages', () => {
     render(ui)
     fireEvent.click(await screen.findByRole('button', { name: FR.login.submit }))
     expect(await screen.findAllByText(FR.validation.required)).toHaveLength(2)
+  })
+
+  it('le journal de sécurité affiche les événements avec leurs libellés', async () => {
+    const { ui } = renderApp({
+      initialPath: '/admin/security',
+      user: { ...ALICE, role: 'admin', permissions: ['security:read'] },
+      routes: createAuthRoutes(),
+      responses: {
+        '/admin/security-events': {
+          total: 2,
+          limit: 50,
+          offset: 0,
+          items: [
+            {
+              id: 2, created_at: '2026-11-29T10:00:00Z', event: 'user_updated', level: 'warning',
+              user_id: 3, username: 'bob', actor_id: 1, actor_username: 'alice', ip: '10.0.0.1',
+              user_agent: 'Mozilla/5.0 (Windows NT 10.0) Firefox/140.0', details: { role: { from: 'user', to: 'admin' } },
+            },
+            {
+              id: 1, created_at: '2026-11-29T09:00:00Z', event: 'job_classified', level: 'info',
+              user_id: null, username: null, actor_id: null, actor_username: null, ip: null, user_agent: null, details: {},
+            },
+          ],
+        },
+      },
+      wrap: (node) => <AuthUIProvider messages={{ securityEvents: { job_classified: 'Offre analysée' } }}>{node}</AuthUIProvider>,
+    })
+    render(ui)
+    // Les libellés sont aussi dans la liste de filtres : attendre une ligne du tableau
+    expect(await screen.findByText('par alice')).toBeTruthy()
+    expect(screen.getAllByText(FR.securityEvents.user_updated)).toHaveLength(2)
+    expect(screen.getByText('role : user → admin')).toBeTruthy()
+    expect(screen.getByText('Firefox · Windows')).toBeTruthy()
+    // Événement du projet : libellé fourni par le projet, les libellés du kit restent
+    expect(screen.getAllByText('Offre analysée').length).toBeGreaterThan(0)
+    expect(screen.getByRole('option', { name: FR.securityEvents.login_failed })).toBeTruthy()
+  })
+
+  it('le journal de sécurité est refusé sans la permission', async () => {
+    const { ui } = renderApp({ initialPath: '/admin/security', user: ALICE, routes: createAuthRoutes() })
+    render(ui)
+    expect(await screen.findByText(FR.admin.deniedTitle)).toBeTruthy()
   })
 
   it('le lien de connexion propose d’approuver ou de refuser', async () => {

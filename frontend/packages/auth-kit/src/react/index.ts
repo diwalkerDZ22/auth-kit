@@ -5,9 +5,9 @@ export { CONFIG_QUERY_KEY, ME_QUERY_KEY, SESSIONS_QUERY_KEY, useAuth, useAuthCli
 export type { AuthContextValue, AuthStatus } from './context'
 export { GuestOnly, RequireAuth, RequirePermission } from './guards'
 export {
-  useAdminRoles, useAdminUsers, useDebounced, useDevices, useLoginFlow, useUpdateUser,
+  useAdminRoles, useAdminUsers, useDebounced, useDevices, useLoginFlow, useSecurityEvents, useUpdateUser,
 } from './hooks'
 export type { LoginAttempt, LoginFlowOptions } from './hooks'
 export { DEFAULT_PATHS, resolvePaths } from './paths'
-export { ADMIN_PERMISSION } from './permissions'
+export { ADMIN_PERMISSION, AUDIT_PERMISSION } from './permissions'
 export type { AuthPaths } from './paths'

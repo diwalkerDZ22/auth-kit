@@ -6,7 +6,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { isApiError } from '../client/errors'
-import type { AdminUserUpdate } from '../client/types'
+import type { AdminUserUpdate, SecurityLevel } from '../client/types'
 import { SESSIONS_QUERY_KEY, useAuth, useAuthClient } from './context'
 
 // --- Connexion en deux étapes ------------------------------------------------------------------
@@ -135,6 +135,30 @@ export function useAdminUsers({ search, page, pageSize = 20 }: { search: string;
   })
   const total = users.data?.total ?? 0
   return { users, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }
+}
+
+export function useSecurityEvents({
+  event,
+  level,
+  userId,
+  page,
+  pageSize = 50,
+}: {
+  event?: string
+  level?: SecurityLevel
+  userId?: number
+  page: number
+  pageSize?: number
+}) {
+  const client = useAuthClient()
+  const events = useQuery({
+    queryKey: ['admin', 'security-events', event, level, userId, page, pageSize],
+    queryFn: () =>
+      client.admin.listSecurityEvents({ event, level, user_id: userId, limit: pageSize, offset: page * pageSize }),
+    placeholderData: keepPreviousData,
+  })
+  const total = events.data?.total ?? 0
+  return { events, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }
 }
 
 export function useAdminRoles() {

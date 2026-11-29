@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from auth_kit.context import KitContext
 from auth_kit.models import User, UserSession
 from auth_kit.security import create_access_token
+from auth_kit.services import audit
 from auth_kit.services.verification import hash_token
 
 logger = logging.getLogger(__name__)
@@ -123,6 +124,7 @@ def refresh_session(db: Session, ctx: KitContext, raw: str, client: ClientInfo) 
     session.revoked_at = now
     db.commit()
     logger.warning("Refresh token déjà remplacé réutilisé : session %s de %s révoquée", session.id, session.user.username)
+    audit.record(db, ctx, "refresh_reuse", user=session.user, client=client, details={"session_id": session.id})
     return _INVALID
 
 
@@ -159,17 +161,20 @@ def active_sessions(db: Session, user: User) -> list[UserSession]:
     )
 
 
-def logout(db: Session, raw: str) -> UserSession | None:
+def logout(db: Session, ctx: KitContext, raw: str, client: ClientInfo | None = None) -> UserSession | None:
     session = find_session_by_token(db, raw)
     if session is not None and session.revoked_at is None:
         revoke_session(session)
         db.commit()
         logger.info("Déconnexion de %s (session %s)", session.user.username, session.id)
+        audit.record(db, ctx, "logout", user=session.user, client=client, details={"session_id": session.id})
         return session
     return None
 
 
-def revoke_user_session(db: Session, user: User, session_id: str) -> UserSession | None:
+def revoke_user_session(
+    db: Session, ctx: KitContext, user: User, session_id: str, client: ClientInfo | None = None,
+) -> UserSession | None:
     """Ferme une session du compte. None si inconnue, déjà fermée ou d'un autre compte."""
     session = db.get(UserSession, session_id)
     if session is None or session.user_id != user.id or session.revoked_at is not None:
@@ -177,13 +182,18 @@ def revoke_user_session(db: Session, user: User, session_id: str) -> UserSession
     revoke_session(session)
     db.commit()
     logger.info("Session %s de %s fermée à distance", session.id, user.username)
+    audit.record(db, ctx, "session_revoked", user=user, client=client, details={"session_id": session.id})
     return session
 
 
-def revoke_other_sessions(db: Session, user: User, keep_session_id: str) -> int:
+def revoke_other_sessions(
+    db: Session, ctx: KitContext, user: User, keep_session_id: str, client: ClientInfo | None = None,
+) -> int:
     others = [s for s in active_sessions(db, user) if s.id != keep_session_id]
     for session in others:
         revoke_session(session)
     db.commit()
     logger.info("%s a fermé %d autre(s) session(s)", user.username, len(others))
+    if others:
+        audit.record(db, ctx, "sessions_revoked", user=user, client=client, details={"count": len(others)})
     return len(others)

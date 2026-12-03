@@ -1,5 +1,5 @@
 """Profil et administration."""
-from app.crud.user import count_active_admins
+from auth_kit.services.admin import count_active_admins
 from tests.conftest import PASSWORD, bearer, login, make_user
 
 
@@ -33,7 +33,7 @@ def test_admin_liste_recherche_et_detail(client, outbox):
 
     assert client.get("/admin/users/999", headers=bearer(tokens)).json()["code"] == "user_not_found"
     roles = client.get("/admin/roles", headers=bearer(tokens)).json()
-    assert {r["name"]: r["permissions"] for r in roles} == {"admin": ["users:manage"], "user": []}
+    assert {r["name"]: r["permissions"] for r in roles} == {"admin": ["security:read", "users:manage"], "user": []}
 
 
 def test_admin_desactive_un_compte(client, outbox):
